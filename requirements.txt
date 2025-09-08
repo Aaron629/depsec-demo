@@ -1,0 +1,5 @@
+# CVE / PYSEC 已知弱點示範（勿用於正式專案）
+requests==2.19.1
+PyYAML==5.3.1
+idna==2.7
+urllib3==1.23
