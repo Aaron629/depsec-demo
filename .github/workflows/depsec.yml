@@ -33,31 +33,20 @@ jobs:
       - name: Generate pretty JSON report (vuln)
         if: always()
         shell: bash
+        r      - name: Generate pretty JSON report (vuln)
+        if: always()
         run: |
           pip-audit -r requirements.txt -f json -o - \
-            | python - <<'PY' > pip-audit.pretty.json || true
-import sys, json
-print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))
-PY
+            | python -c 'import sys,json; print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))' \
+            > pip-audit.pretty.json || true
 
       - name: Generate pretty CycloneDX SBOM (vuln)
         if: always()
-        shell: bash
         run: |
           pip-audit -r requirements.txt -f cyclonedx-json -o - \
-            | python - <<'PY' > sbom-cyclonedx.pretty.json || true
-import sys, json
-print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))
-PY
+            | python -c 'import sys,json; print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))' \
+            > sbom-cyclonedx.pretty.json || true
 
-      - name: Upload artifacts (pretty only)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pip-audit-vuln-pretty
-          path: |
-            pip-audit.pretty.json
-            sbom-cyclonedx.pretty.json
 
   # 綠燈對照；即使 depsec 失敗也會執行
   depsec_fix_verify:
@@ -86,13 +75,10 @@ PY
 
       - name: Generate pretty JSON report (patched)
         if: always()
-        shell: bash
         run: |
           pip-audit -r requirements.patched.txt -f json -o - \
-            | python - <<'PY' > pip-audit.patched.pretty.json || true
-import sys, json
-print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))
-PY
+            | python -c 'import sys,json; print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))' \
+            > pip-audit.patched.pretty.json || true
 
       - name: Upload artifact (pretty only)
         if: always()
