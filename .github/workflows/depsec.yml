@@ -7,6 +7,9 @@ on:
 jobs:
   depsec:
     runs-on: ubuntu-latest
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,12 +24,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install pip-audit
 
-      # --- Gate：掃「易受攻擊版本」（紅燈預期） ---
+      # --- Gate：掃「易受攻擊版本」（紅燈預期）---
       - name: Run pip-audit on requirements.txt (Gate)
         id: gate
         run: pip-audit -r requirements.txt
 
-      # --- 產報告（就算 Gate 失敗也要跑） ---
+      # --- 產報告（就算 Gate 失敗也要跑）---
       - name: Generate JSON report (vuln)
         if: always()
         run: pip-audit -r requirements.txt -f json -o pip-audit.json
@@ -35,6 +38,22 @@ jobs:
         if: always()
         run: pip-audit -r requirements.txt -f cyclonedx-json -o sbom-cyclonedx.json
 
+      # --- Pretty print（生成 .pretty.json 檔）---
+      - name: Pretty-print reports (vuln)
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          for src in ["pip-audit.json", "sbom-cyclonedx.json"]:
+              p = pathlib.Path(src)
+              if p.exists():
+                  data = json.loads(p.read_text(encoding="utf-8"))
+                  p.with_suffix(".pretty.json").write_text(
+                      json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+                  )
+          PY
+
+      # --- 上傳 Artifact（原始＋pretty）---
       - name: Upload artifacts (vuln)
         if: always()
         uses: actions/upload-artifact@v4
@@ -42,12 +61,18 @@ jobs:
           name: pip-audit-vuln
           path: |
             pip-audit.json
+            pip-audit.pretty.json
             sbom-cyclonedx.json
+            sbom-cyclonedx.pretty.json
 
-  # 可選：對照綠燈（修復版），方便在同一個 Workflow 顯示前後差異
+  # 對照綠燈（修復版）；即使 depsec 失敗也會執行
   depsec_fix_verify:
-    runs-on: ubuntu-latest
+    if: ${{ always() }}
     needs: depsec
+    runs-on: ubuntu-latest
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -69,9 +94,24 @@ jobs:
         if: always()
         run: pip-audit -r requirements.patched.txt -f json -o pip-audit.patched.json
 
+      - name: Pretty-print report (patched)
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("pip-audit.patched.json")
+          if p.exists():
+              data = json.loads(p.read_text(encoding="utf-8"))
+              p.with_suffix(".pretty.json").write_text(
+                  json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+              )
+          PY
+
       - name: Upload artifact (patched)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pip-audit-patched
-          path: pip-audit.patched.json
+          path: |
+            pip-audit.patched.json
+            pip-audit.patched.pretty.json
